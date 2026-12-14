@@ -71,19 +71,26 @@ async function loadReadings() {
   return response.json();
 }
 
+function readingReferenceFor(reading) {
+  return reading.reading || [reading.oldTestament, reading.wisdom, reading.newTestament].filter(Boolean).join(" + ");
+}
+
 function renderReading(reading) {
   stopSpeech();
   state.active = reading;
   const formattedDate = formatDate(reading.date);
-  const references = [reading.oldTestament, reading.wisdom, reading.newTestament].filter(Boolean);
+  const readingReference = readingReferenceFor(reading);
+  const references = readingReference ? [readingReference] : [];
 
   document.title = `Clube de Leitura da Biblia PIBA - ${formattedDate}`;
   els.dayLabel.textContent = `Leitura para hoje: ${formattedDate}`;
   els.dayLabel.href = urlForDate(todayIso());
   els.title.textContent = references.join(" e ");
-  els.summary.textContent = `Leia os textos na propria pagina, acompanhe a reflexao e marque a leitura como concluida ao terminar.`;
+  els.summary.textContent = reading.chronology
+    ? `Contexto histórico aproximado: ${reading.chronology}`
+    : `Leia o texto bíblico na própria página, acompanhe a reflexão e marque a leitura como concluída ao terminar.`;
 
-  renderSection(els.oldBlock, els.oldReference, els.oldText, reading.oldTestament, reading.oldText);
+  renderSection(els.oldBlock, els.oldReference, els.oldText, readingReference, reading.oldText);
   renderSection(els.wisdomBlock, els.wisdomReference, els.wisdomText, reading.wisdom, reading.wisdomText);
   renderSection(els.newBlock, els.newReference, els.newText, reading.newTestament, reading.newText);
 
@@ -571,9 +578,14 @@ function speechTextForReading(reading) {
   if (reading.message) {
     parts.push(`Reflexao antes da leitura. ${reading.message}`);
   }
-  addSpeechSection(parts, "Antigo Testamento", reading.oldTestament, els.oldText);
-  addSpeechSection(parts, "Salmos e Proverbios", reading.wisdom, els.wisdomText);
-  addSpeechSection(parts, "Novo Testamento", reading.newTestament, els.newText);
+  if (reading.reading) {
+    if (reading.chronology) parts.push(`Contexto histórico aproximado: ${reading.chronology}`);
+    addSpeechSection(parts, "Leitura bíblica", readingReferenceFor(reading), els.oldText);
+  } else {
+    addSpeechSection(parts, "Antigo Testamento", reading.oldTestament, els.oldText);
+    addSpeechSection(parts, "Salmos e Proverbios", reading.wisdom, els.wisdomText);
+    addSpeechSection(parts, "Novo Testamento", reading.newTestament, els.newText);
+  }
   return parts.join("\n\n");
 }
 
@@ -671,14 +683,17 @@ function whatsappText(reading) {
     `📖 Leitura para hoje: ${formattedDate}`,
     "Bom dia! ☀️",
     "",
-    reading.oldTestament ? `📘 ${humanizeReference(reading.oldTestament)}` : "",
+    reading.reading
+      ? `📘 ${humanizeReference(readingReferenceFor(reading))}`
+      : reading.oldTestament ? `📘 ${humanizeReference(reading.oldTestament)}` : "",
     reading.wisdom ? `📙 ${humanizeReference(reading.wisdom)}` : "",
     reading.newTestament ? `📗 ${humanizeReference(reading.newTestament)}` : "",
+    reading.chronology ? `🗓️ Contexto histórico aproximado: ${reading.chronology}` : "",
     "",
     `🔗 Acesse a leitura de hoje:`,
     absoluteUrlForDate(reading.date),
     "",
-    `🌱📖 ${reading.message}`,
+    reading.message ? `🌱📖 ${reading.message}` : "",
     "",
     "Leu tudinho? Deixe o seu amem 🙌🙏",
   ];
