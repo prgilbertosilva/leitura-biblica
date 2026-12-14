@@ -610,26 +610,22 @@ function addSpeechSection(parts, label, reference, container) {
 
 function toggleDone() {
   const completed = getCompleted();
-  let markedAsDone = false;
   if (completed.has(state.active.date)) {
     completed.delete(state.active.date);
   } else {
     completed.add(state.active.date);
-    markedAsDone = true;
   }
   localStorage.setItem("piba.completedReadings", JSON.stringify([...completed]));
   updateDoneState();
-  if (markedAsDone) {
-    openCompletionMessage();
-  }
 }
 
 function updateDoneState() {
   const completed = getCompleted();
   const isDone = completed.has(state.active.date);
   els.doneButton.classList.toggle("is-done", isDone);
-  els.doneButton.textContent = isDone ? "Leitura concluida" : "Conclui minha leitura";
-  els.doneNote.textContent = isDone ? "Parabens! Sua leitura de hoje ficou registrada neste aparelho." : "";
+  els.doneButton.setAttribute("aria-pressed", String(isDone));
+  els.doneButton.textContent = isDone ? "✓ Leitura concluída" : "Marcar leitura como concluída";
+  els.doneNote.textContent = isDone ? "Parabéns! A leitura deste dia ficou registrada neste aparelho." : "";
 }
 
 function getCompleted() {
@@ -682,12 +678,6 @@ async function shareReading() {
     await navigator.share({ text });
     return;
   }
-  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-  window.open(url, "_blank", "noopener,noreferrer");
-}
-
-function openCompletionMessage() {
-  const text = "Amém 🙏 Concluí minha leitura de hoje!";
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
   window.open(url, "_blank", "noopener,noreferrer");
 }
