@@ -21,6 +21,10 @@ const els = {
   title: document.querySelector("#pageTitle"),
   dayLabel: document.querySelector("#dayLabel"),
   summary: document.querySelector("#summaryText"),
+  startButton: document.querySelector("#startButton"),
+  reflectionIntro: document.querySelector(".reflection-intro"),
+  readingMain: document.querySelector(".reading-main"),
+  completionPanel: document.querySelector(".completion-panel"),
   oldBlock: document.querySelector("#oldTestamentBlock"),
   wisdomBlock: document.querySelector("#wisdomBlock"),
   newBlock: document.querySelector("#newTestamentBlock"),
@@ -80,15 +84,22 @@ function renderReading(reading) {
   state.active = reading;
   const formattedDate = formatDate(reading.date);
   const readingReference = readingReferenceFor(reading);
+  const hasReading = Boolean(readingReference);
   const references = readingReference ? [readingReference] : [];
 
   document.title = `Clube de Leitura da Biblia PIBA - ${formattedDate}`;
   els.dayLabel.textContent = `Leitura para hoje: ${formattedDate}`;
   els.dayLabel.href = urlForDate(todayIso());
-  els.title.textContent = references.join(" e ");
-  els.summary.textContent = reading.chronology
+  els.title.textContent = hasReading ? references.join(" e ") : "Plano de Leitura Cronológica da Bíblia";
+  els.summary.textContent = reading.notice || (reading.chronology
     ? `Contexto histórico aproximado: ${reading.chronology}`
-    : `Leia o texto bíblico na própria página, acompanhe a reflexão e marque a leitura como concluída ao terminar.`;
+    : `Leia o texto bíblico na própria página, acompanhe a reflexão e marque a leitura como concluída ao terminar.`);
+  els.startButton.hidden = !hasReading;
+  els.shareButton.hidden = !hasReading;
+  els.listenButton.hidden = !hasReading;
+  els.reflectionIntro.hidden = !hasReading;
+  els.readingMain.hidden = !hasReading;
+  els.completionPanel.hidden = !hasReading;
 
   renderSection(els.oldBlock, els.oldReference, els.oldText, readingReference, reading.oldText);
   renderSection(els.wisdomBlock, els.wisdomReference, els.wisdomText, reading.wisdom, reading.wisdomText);
@@ -97,8 +108,8 @@ function renderReading(reading) {
   els.reflection.textContent = reading.message || "Senhor, guia nossa mente e nosso coracao pela tua Palavra hoje.";
 
   const currentIndex = state.readings.findIndex((item) => item.date === reading.date);
-  setNavLink(els.previousLink, state.readings[currentIndex - 1]);
-  setNavLink(els.nextLink, state.readings[currentIndex + 1]);
+  setNavLink(els.previousLink, hasReading ? state.readings[currentIndex - 1] : null);
+  setNavLink(els.nextLink, hasReading ? state.readings[currentIndex + 1] : null);
   els.homeLink.href = urlForDate(todayIso());
   updateDatePicker(reading);
 
@@ -648,17 +659,21 @@ function navigateToDate(date) {
 }
 
 function readingForSelectedDate(date) {
-  const reading = state.readingByDate.get(date);
-  if (!reading) {
-    els.readingDatePicker.value = state.active?.date || todayIso();
-    els.doneNote.textContent = "Nao ha leitura cadastrada para esta data.";
-    return null;
-  }
-  return reading;
+  return state.readingByDate.get(date) || resolveAllowedReading(date);
 }
 
 function resolveAllowedReading(date) {
-  return state.readingByDate.get(date) || state.readingByDate.get(todayIso()) || state.readings[0];
+  const scheduledReading = state.readingByDate.get(date);
+  if (scheduledReading) return scheduledReading;
+
+  return {
+    date,
+    notice: date < planStartDate()
+      ? "Iniciaremos o Plano de Leitura Cronológica da Bíblia no dia 1 de Janeiro de 2027. AGUARDE!"
+      : "Não há leitura programada para esta data.",
+    reading: "",
+    message: "",
+  };
 }
 
 async function shareReading() {
